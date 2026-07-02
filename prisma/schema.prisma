@@ -1,0 +1,66 @@
+// 1. Connection to your Neon Database
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// DIGIENTRY V2: DATABASE ARCHITECTURE
+// ==========================================
+
+// 2. The Visitors Table (Permanent Profile)
+model Visitor {
+  id              Int      @id @default(autoincrement())
+  visitorName     String
+  mobile          String   @unique // Prevents duplicate profiles for the same number
+  email           String?  // The "?" means this field is optional
+  address         String?
+  company         String?
+  idProofType     String?
+  idProofNumber   String?  @unique
+  photoUrl        String?  // We will save the webcam image link here later
+  createdAt       DateTime @default(now())
+
+  // A single visitor can have many visits over time
+  visits          Visit[]
+}
+
+// 3. The Employees Table (The Hosts)
+model Employee {
+  id           Int      @id @default(autoincrement())
+  employeeName String
+  department   String
+  phone        String?
+  email        String   @unique
+
+  // A single employee can host many different visits
+  hostedVisits Visit[]
+}
+
+// 4. The Visits Table (The Logbook)
+model Visit {
+  id          Int       @id @default(autoincrement())
+  purpose     String
+  checkIn     DateTime  @default(now())
+  checkOut    DateTime? // Nullable because they haven't left yet!
+  status      String    @default("Checked In") // Can be "Scheduled", "Checked In", or "Exited"
+
+  // RELATIONAL MAGIC: Linking the Visit to the Visitor and Employee
+  visitorId   Int
+  visitor     Visitor   @relation(fields: [visitorId], references: [id])
+
+  hostId      Int
+  host        Employee  @relation(fields: [hostId], references: [id])
+}
+
+model Admin {
+  id    Int    @id @default(autoincrement())
+  role  String @unique // Will store either 'admin' or 'kiosk'
+  name  String
+  email String
+  pin   String
+}
