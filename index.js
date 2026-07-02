@@ -9,7 +9,10 @@ const { GoogleGenAI } = require('@google/genai');
 const prisma = new PrismaClient();
 const app = express();
 
-app.use(cors());
+// --- UPDATED CORS CONFIGURATION ---
+app.use(cors({
+  origin: "*" // Allows all origins; change to your Vercel URL later for security
+}));
 app.use(express.json());
 
 // 🚀 2. INITIALIZE THE AI WITH YOUR KEY FROM .env
@@ -56,7 +59,6 @@ app.post('/api/chat', async (req, res) => {
 });
 
 // --- AUTHENTICATION ROUTES ---
-
 // Login Validation
 app.post('/api/login', async (req, res) => {
   const { mode, pin } = req.body;
@@ -104,7 +106,6 @@ app.post('/api/visits', async (req, res) => {
   } = req.body;
   
   try {
-    // 1. Find the host first
     let host = await prisma.employee.findFirst({ 
       where: { employeeName: { equals: hostName, mode: 'insensitive' } } 
     });
@@ -113,7 +114,6 @@ app.post('/api/visits', async (req, res) => {
       return res.status(400).json({ error: "There is no employee with that name." });
     }
 
-    // 2. Handle Visitor (Create or Update)
     const cleanEmail = email?.trim() === "" ? null : email;
     const cleanAddress = address?.trim() === "" ? null : address;
     const cleanCompany = company?.trim() === "" ? null : company;
@@ -138,11 +138,9 @@ app.post('/api/visits', async (req, res) => {
       });
     }
 
-    // 3. Process the visitor-selected check-in time
     const today = new Date().toISOString().split('T')[0];
     const fullCheckInDate = checkInTime ? new Date(`${today}T${checkInTime}:00`) : new Date();
 
-    // 4. Create the visit record once with all necessary data
     const newVisit = await prisma.visit.create({
       data: {
         purpose: purpose,
@@ -171,8 +169,6 @@ app.post('/api/visits/status/:id', async (req, res) => {
   const { id } = req.params;
   const { action, visitorEmail, visitorName, reason } = req.body; 
 
-  console.log(`\n--- APPROVING/REJECTING VISITOR ---`);
-  
   try {
     const newStatus = action === 'approve' ? 'CHECKED IN' : 'REJECTED';
     const updateData = { status: newStatus };
@@ -263,11 +259,6 @@ app.get('/api/employees', async (req, res) => {
 // 6. HOST MGMT: Add a new staff member to the system
 app.post('/api/employees', async (req, res) => {
   const { employeeName, department, email, phone } = req.body;
-  
-  if (!employeeName || !department) {
-    return res.status(400).json({ error: "Employee Name and Department are required fields." });
-  }
-
   try {
     const newEmployee = await prisma.employee.create({
       data: {
@@ -279,7 +270,6 @@ app.post('/api/employees', async (req, res) => {
     });
     res.json({ success: true, employee: newEmployee });
   } catch (error) {
-    console.error("Staff Creation Error:", error);
     res.status(500).json({ error: error.message }); 
   }
 });
@@ -287,19 +277,17 @@ app.post('/api/employees', async (req, res) => {
 // 7. HOST MGMT: Delete a staff member from the system
 app.delete('/api/employees/:id', async (req, res) => {
   const employeeId = parseInt(req.params.id);
-  
   try {
     await prisma.employee.delete({
       where: { id: employeeId }
     });
     res.json({ success: true });
   } catch (error) {
-    console.error("Employee Deletion Error:", error);
-    res.status(500).json({ error: "Could not delete employee. They might be tied to existing visit logs." });
+    res.status(500).json({ error: "Could not delete employee." });
   }
 });
 
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
-  console.log(`V3 Relational Operations Server running on http://localhost:${PORT}`);
+  console.log(`Server running on port ${PORT}`);
 });
